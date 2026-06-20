@@ -118,7 +118,7 @@ async def get_current_user(request: Request) -> dict:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User not found"
             )
-        user["_id"] = str(user["_id"])
+        user["id"] = str(user.pop("_id"))
         user.pop("password_hash", None)
         return user
     except jwt.ExpiredSignatureError:
@@ -169,7 +169,7 @@ class MenuItemSchema(BaseModel):
 class OrderItemSchema(BaseModel):
     menu_item_id: str
     name: str
-    quantity: int = Field(..., g=0)
+    quantity: int = Field(..., gt=0)
     price: float
 
 class ReservationCreateSchema(BaseModel):
@@ -236,7 +236,8 @@ async def register(response: Response, payload: RegisterSchema):
 @api_router.post("/auth/login")
 async def login(response: Response, request: Request, payload: LoginSchema):
     email_lower = payload.email.lower().strip()
-    client_ip = request.client.host if request.client else "unknown"
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
     lockout_id = f"{client_ip}:{email_lower}"
     
     # Brute force check (5 failed attempts locks out for 15 mins)
