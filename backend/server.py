@@ -600,7 +600,7 @@ app.include_router(api_router)
 CORS_ORIGIN_LIST = os.environ.get('CORS_ORIGINS', '*').split(',')
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGIN_LIST if CORS_ORIGIN_LIST != ['*'] else ["http://localhost:3000", "https://sushi-buffet-hub.preview.emergentagent.com"],
+    allow_origins=CORS_ORIGIN_LIST if CORS_ORIGIN_LIST != ['*'] else ["http://localhost:3000", "https://sushi-buffet-hub.preview.codyagent.com"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

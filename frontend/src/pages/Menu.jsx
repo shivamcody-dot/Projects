@@ -5,7 +5,7 @@ import { useCart } from "@/hooks/useCart";
 import { Check, ShoppingCart, Leaf } from "lucide-react";
 import { toast } from "sonner";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "https://sushi-buffet-hub.preview.emergentagent.com";
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "https://sushi-buffet-hub.preview.codyagent.com";
 
 export default function MenuPage() {
   const [items, setItems] = useState([]);

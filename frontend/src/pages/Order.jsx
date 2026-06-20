@@ -6,7 +6,7 @@ import { CART, CHECKOUT, MENU } from "@/constants/testIds";
 import { toast } from "sonner";
 import { Plus, Minus, Trash2, ShoppingBag, ShoppingCart, UserCheck, CreditCard, ShieldCheck } from "lucide-react";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "https://sushi-buffet-hub.preview.emergentagent.com";
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "https://sushi-buffet-hub.preview.codyagent.com";
 
 export default function OrderPage() {
   const { user } = useAuth();

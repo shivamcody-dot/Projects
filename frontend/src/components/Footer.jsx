@@ -66,13 +66,13 @@ export default function Footer() {
               &copy; {new Date().getFullYear()} Hibachi Supreme Buffet. All rights reserved.
             </p>
             <a
-              data-testid={HOME.emergentLink}
-              href="https://emergent.sh"
+              data-testid={HOME.codyLink}
+              href="https://cody.sh"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#E8DCC4] hover:underline font-sans text-xs uppercase tracking-widest font-bold"
             >
-              Powered by Emergent
+              Powered by cody
             </a>
           </div>
         </div>
