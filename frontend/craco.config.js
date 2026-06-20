@@ -78,6 +78,13 @@ webpackConfig.devServer = (devServerConfig) => {
     };
   }
 
+  console.error("[craco-debug] devServer keys:", Object.keys(devServerConfig));
+  console.error("[craco-debug] devServer keys:", Object.keys(devServerConfig));
+  // Remove webpack-dev-server v4 keys that are invalid in v5 schema
+  delete devServerConfig.onAfterSetupMiddleware;
+  delete devServerConfig.onBeforeSetupMiddleware;
+  delete devServerConfig.https;
+
   return devServerConfig;
 };
 

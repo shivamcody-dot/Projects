@@ -1,0 +1,77 @@
+{
+  "summary": "Completed end-to-end backend + frontend testing for Hibachi Grill & Supreme Buffet. 14/16 backend tests pass; all major frontend flows (home, menu, filters, cart, checkout, reservation as guest, register, admin login, admin dashboard, admin-only route protection) work. Two real backend bugs found: (1) KeyError on logged-in reservation/order create due to get_current_user returning '_id' (not 'id'), and (2) brute-force lockout broken because client.host varies across LB replicas.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/reservations (and POST /api/orders, GET /api/reservations, GET /api/orders)",
+        "issue": "Returns 500 when called by an authenticated non-admin user. RCA: get_current_user() sets user['_id']=str(...) and pops password_hash but does NOT add an 'id' key. Endpoints then do user_id = user['id'] -> KeyError: 'id'. Confirmed in backend logs: 'KeyError: \\'id\\'' followed by 500. Fix: either set user['id'] = str(user.pop('_id')) inside get_current_user, or change the four call sites in server.py (lines ~327, 348, 367, 388) to use user['_id'].",
+        "priority": "CRITICAL"
+      },
+      {
+        "endpoint": "POST /api/auth/login (brute force lockout)",
+        "issue": "Lockout never triggers behind load balancer. Identifier is built as f\"{request.client.host}:{email}\" but client.host is the proxy IP that varies across pods (observed 10.227.1.2 and 10.227.1.6 in DB for the same email). Repeating 7 failed attempts on a single email yielded 7x401 instead of 401 then 429. Fix: use X-Forwarded-For (first IP) or X-Real-IP header, or key the lockout only by lowercased email.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "OrderItemSchema",
+        "issue": "Pydantic v2 field uses 'g=0' instead of 'ge=0' / 'gt=0' (server.py line 172). Currently has no effect because 'g' is silently ignored — quantity validation is missing. Should be quantity: int = Field(..., gt=0)."
+      },
+      {
+        "endpoint": "FastAPI startup",
+        "issue": "Uses deprecated @app.on_event('startup'/'shutdown') instead of lifespan context manager."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Logged-in user creating reservation or order",
+        "issue": "Will receive 500 because of the backend KeyError bug above. As guest the flow works. Not caught in UI tests because we tested as guest checkout.",
+        "affected_selectors": ["[data-testid='reservation-submit-button']", "[data-testid='checkout-submit-button']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX: In /app/backend/server.py get_current_user, after setting user['_id']=str(user['_id']), also set user['id'] = user['_id'] (or pop '_id' into 'id'). This unblocks logged-in reservation/order creation and listing.",
+    "FIX: Replace request.client.host with X-Forwarded-For/X-Real-IP (split on comma, take first) for the brute-force lockout identifier, OR key only by email. Currently the 5-failed-attempt lockout is effectively bypassed behind the ingress.",
+    "FIX: OrderItemSchema quantity field uses 'g=0' (typo). Change to gt=0.",
+    "CONSIDER: Migrate startup/shutdown handlers to FastAPI lifespan (deprecation warnings)."
+  ],
+  "critical_code_review_comments": [
+    "get_current_user inconsistency: returns user with '_id' but downstream code expects 'id' — must standardize the dict shape returned to handlers.",
+    "Brute-force protection is not LB-aware: identifier should use the real client IP from X-Forwarded-For (FastAPI/Starlette puts proxy IP in request.client.host).",
+    "JWT_SECRET has a hardcoded default fallback in server.py line 29 — should fail-fast if env var missing in production.",
+    "Pydantic Field typo 'g=0' silently disables validation (server.py line 172).",
+    "CORS_ORIGINS env handling: when CORS_ORIGINS='*' the middleware switches to a hardcoded list — works but ad hoc.",
+    "PATCH /api/reservations/{id} and /api/orders/{id} accept arbitrary 'status' string — no enum/whitelist validation."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (created)"
+  ],
+  "success_rate": {"backend": "87.5% (14/16 pytest)", "frontend": "100% of tested guest+admin flows"},
+  "test_credentials": "admin@example.com / admin123 (seeded). Non-admin users must be registered (user@example.com is NOT seeded; the seed script only writes the credentials.md file).",
+  "seed_data_creation": "Tests created: (a) several TEST_ users via /api/auth/register, (b) several reservations + orders for end-to-end coverage. Login-attempt records also exist in db.login_attempts.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/backend_test.py (pytest, JUnit XML at /app/test_reports/pytest/pytest_results.xml). After E1 fixes the get_current_user '_id' vs 'id' bug, re-run: pytest /app/backend/tests/backend_test.py::TestReservations::test_create_reservation_as_user_and_listed. After E1 fixes the brute-force IP key, re-run: pytest -k test_brute_force_lockout. All other 14 tests already pass. Frontend logged-in checkout/reservation flows are NOT yet covered in Playwright — add a logged-in flow when revalidating the get_current_user fix.",
+  "rca_of_the_issue": {
+    "bug_1_logged_in_reservation_500": {
+      "rca": "get_current_user() at /app/backend/server.py lines 115-123 reads the user from MongoDB, sets user['_id']=str(user['_id']) and removes password_hash, then returns the dict. The dict has key '_id' (string) but no key 'id'. Endpoints create_reservation (line ~327), get_reservations (line ~348), create_order (line ~367), get_orders (line ~388) all access user['id'] — KeyError -> 500.",
+      "reproduction": "1) Register a user via POST /api/auth/register. 2) Using the access_token cookie, POST /api/reservations with a valid payload. Server returns 500. Backend log shows: KeyError: 'id'.",
+      "mitigation": "In get_current_user, replace 'user[\\'_id\\'] = str(user[\\'_id\\'])' with 'user[\\'id\\'] = str(user.pop(\\'_id\\'))' (and remove the standalone _id stringification) so downstream code consistently uses user['id']."
+    },
+    "bug_2_brute_force_lockout": {
+      "rca": "Lockout identifier f\"{request.client.host}:{email}\" uses request.client.host which is the upstream proxy / ingress pod IP, not the real client IP. With multiple ingress pods, each request from the same external client may hit a different proxy IP, so attempts are distributed across multiple identifier keys and the 5-attempt threshold per key is never reached.",
+      "reproduction": "Send 7 sequential failed POST /api/auth/login attempts to the public URL with the same email. All return 401 (expected: 5x401 then 429). Inspecting db.login_attempts shows two distinct identifiers with different IP prefixes (e.g. 10.227.1.2:... attempts=5, 10.227.1.6:... attempts=2).",
+      "mitigation": "Extract real client IP from request.headers.get('x-forwarded-for','').split(',')[0].strip() or fall back to request.client.host. Alternatively (simpler), key lockout by lowercased email only."
+    }
+  }
+}
