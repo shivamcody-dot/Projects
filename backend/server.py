@@ -236,9 +236,7 @@ async def register(response: Response, payload: RegisterSchema):
 @api_router.post("/auth/login")
 async def login(response: Response, request: Request, payload: LoginSchema):
     email_lower = payload.email.lower().strip()
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
-    lockout_id = f"{client_ip}:{email_lower}"
+    lockout_id = email_lower
     
     # Brute force check (5 failed attempts locks out for 15 mins)
     now = datetime.now(timezone.utc)
@@ -249,6 +247,8 @@ async def login(response: Response, request: Request, payload: LoginSchema):
             # handle timezone if it's string vs datetime
             if isinstance(last_attempt, str):
                 last_attempt = datetime.fromisoformat(last_attempt)
+            if isinstance(last_attempt, datetime) and last_attempt.tzinfo is None:
+                last_attempt = last_attempt.replace(tzinfo=timezone.utc)
             
             if now - last_attempt < timedelta(minutes=15):
                 minutes_left = int(15 - (now - last_attempt).seconds / 60)

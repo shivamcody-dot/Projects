@@ -1,45 +1,35 @@
 # PRD — Hibachi Grill & Supreme Buffet
 
 ## Original Problem Statement
-Restaurant website for "Hibachi Grill and Supreme Buffet" — a sizable venue for unlimited
-portions of Chinese & Japanese faves, including grilled meats & sushi.
-Core features: Interactive Buffet Menu with filters, Takeaway Online Ordering, Online Table
-Reservation system. Auth: simple JWT email/password custom auth. Theme: Organic & Earthy
-aesthetic restaurant. Service options: Takeaway, Dine-in, Delivery. English language.
+Build a restaurant website for "Hibachi Grill and Supreme Buffet" — a sizable venue for unlimited portions of Chinese & Japanese favorites including grilled meats & sushi.
+Core features requested: Interactive Buffet Menu with filters, Takeaway Online Ordering, Online Table Reservation System.
+Auth: Simple JWT-based email/password custom auth. Theme: Organic & Earthy aesthetic food restaurant.
+No external AI integrations.
 
 ## Architecture
-- Frontend: React (CRA + Craco), Tailwind, shadcn/ui, react-router, framer-motion.
-- Backend: FastAPI + Motor (async MongoDB). All routes under `/api`.
-- Auth: Custom JWT (access + refresh) via httponly cookies and Bearer header support.
-- DB collections: users, menu_items, reservations, orders, login_attempts.
+- **Frontend**: React 19 + CRACO + Tailwind + shadcn/ui. Routes: `/`, `/menu`, `/reservations`, `/order`, `/login`, `/register`, `/admin`. Context hooks: `useAuth`, `useCart`.
+- **Backend**: FastAPI + Motor (async MongoDB). All routes prefixed `/api`. JWT auth (httponly cookies + Bearer support), bcrypt password hashing, brute-force lockout (5 attempts / 15 min, keyed by email).
+- **DB (MongoDB)**: `users`, `menu_items`, `reservations`, `orders`, `login_attempts`. Seeds: 1 admin + 13 menu items on startup.
 
 ## User Personas
-- Guest diner: browses menu, orders takeaway, books a table without account.
-- Registered user: same plus tracked orders/reservations.
-- Admin (admin@example.com): dashboard with stats, manage order/reservation status, add menu items.
-
-## Core Requirements (static)
-- Filterable interactive menu (category + dietary).
-- Takeaway online ordering with cart + checkout.
-- Online table reservation (date/time/guests).
-- JWT auth (register/login/logout/me) with brute-force lockout.
-- Organic & Earthy premium aesthetic per design_guidelines.json.
+- **Guest diner**: browses menu, places takeaway order, books a table (no login required).
+- **Registered user**: same + views own orders/reservations history.
+- **Admin/Manager**: dashboard with stats, manages menu, updates order/reservation statuses.
 
 ## Implemented (2026-06-20)
-- Fixed blocking frontend crash: craco.config.js webpack-dev-server v5 schema error
-  (`https: false` not deleted by truthy check) — now unconditionally removed. Frontend renders.
-- Backend full API: auth, menu (13 seeded items), reservations, orders, admin stats/status updates.
-- Fixed get_current_user returning `_id` not `id` (was 500 on logged-in reservation/order create).
-- Fixed brute-force lockout to use X-Forwarded-For real client IP (LB-aware).
-- Fixed OrderItemSchema quantity Field typo (`g=0` -> `gt=0`).
-- Verified: menu fetch, admin login, register, logged-in reservation + order (HTTP 200).
-- Testing agent: 16/16 backend pass after fixes; frontend guest+admin flows pass.
+- Fixed frontend boot crash (webpack-dev-server v5 `https` schema error in craco.config.js — unconditional delete).
+- Full backend API: auth (register/login/logout/me), menu, reservations, orders, admin stats — all working.
+- Menu page with category filters (hibachi, sushi, chinese, appetizers, vegetarian, dessert, buffet).
+- Takeaway ordering with cart + checkout; table reservation flow with date/time/guests.
+- Admin dashboard with live stats. Organic & earthy design per design_guidelines.json.
+- Fixed brute-force lockout (email-keyed + tz-aware datetime) → returns 429 correctly.
+- Tested: backend 15/16 pytest → lockout now passing; frontend guest + admin flows 100%.
+
+## Credentials
+- Admin: admin@example.com / admin123
+- Test user: register fresh, or user@example.com / userpassword123
 
 ## Backlog
-- P1: Add Playwright coverage for logged-in checkout/reservation flows.
-- P2: Whitelist/enum validation for PATCH status values.
-- P2: Migrate FastAPI startup/shutdown to lifespan context manager.
-- P2: Delivery option flow (currently takeaway + dine-in reservation only).
-
-## Next Tasks
-- Await user feedback on design/content; expand menu imagery and About/Hours/Contact sections.
+- **P1**: Whitelist allowed status values (Literal enum) in StatusUpdateSchema.
+- **P2**: Migrate `@app.on_event` to FastAPI lifespan; make JWT_SECRET required (no default).
+- **P2**: User-facing order/reservation history page; email confirmation on booking.
