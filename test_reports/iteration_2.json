@@ -1,0 +1,67 @@
+{
+  "summary": "Iteration 2 retest. Previous critical bug (user['id'] KeyError on logged-in reservations/orders) is FIXED — get_current_user now sets user['id'] = str(user.pop('_id')). Backend: 15/16 pytest pass. Brute-force lockout is STILL broken AND now also throws 500 due to a naive-vs-aware datetime subtraction in the lockout branch. Frontend smoke verified: home, menu (renders 13 items, category filters present and functional via UI), reservations form, admin login -> /admin dashboard with live stats (Total Sales $219.45, 7 reservations, 6 orders, 5 users).",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/auth/login (brute-force lockout)",
+        "issue": "Lockout still bypassed behind LB AND now returns 500 on the 6th attempt instead of 429. Two stacked bugs: (1) identifier `f\"{request.client.host}:{email}\"` uses proxy pod IP which differs across ingress replicas — failed attempts get sharded across multiple keys; (2) When a single key DOES reach >=5 attempts, the code path at server.py line 252 does `now - last_attempt` where `now` is timezone-aware (datetime.now(timezone.utc)) and `last_attempt` retrieved from MongoDB is naive UTC → TypeError: can't subtract offset-naive and offset-aware datetimes → 500. Test log: codes=[401,401,401,401,401,500]. Backend traceback confirms the TypeError.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "OrderItemSchema (server.py line 172)",
+        "issue": "Pydantic Field uses `g=0` (typo) instead of `gt=0` / `ge=0`. The kwarg is silently ignored, so quantity validation is effectively disabled — a quantity of 0 or negative would be accepted."
+      },
+      {
+        "endpoint": "PATCH /api/reservations/{id}, PATCH /api/orders/{id}",
+        "issue": "StatusUpdateSchema.status is an arbitrary string — no enum/whitelist (pending|confirmed|completed|cancelled). Admin could write any status value."
+      },
+      {
+        "endpoint": "FastAPI startup",
+        "issue": "Uses deprecated @app.on_event('startup'/'shutdown'). Use lifespan context manager."
+      },
+      {
+        "endpoint": "server.py line 29",
+        "issue": "JWT_SECRET has a hardcoded default fallback — should fail-fast if env var missing in production."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX (CRITICAL): Brute-force lockout. Two changes needed in /api/auth/login: (a) Identifier should use real client IP from `request.headers.get('x-forwarded-for','').split(',')[0].strip() or request.client.host` — or simpler, key by lowercased email only. (b) When reading `last_attempt` from MongoDB, normalize to UTC-aware: `if last_attempt.tzinfo is None: last_attempt = last_attempt.replace(tzinfo=timezone.utc)` before subtracting from `now`. Without (b), the 6th attempt 500s.",
+    "FIX (MINOR): server.py line 172 OrderItemSchema.quantity → change `Field(..., g=0)` to `Field(..., gt=0)`.",
+    "CONSIDER: Whitelist allowed status values in StatusUpdateSchema (use Literal['pending','confirmed','completed','cancelled']).",
+    "CONSIDER: Migrate @app.on_event handlers to FastAPI lifespan.",
+    "CONSIDER: Make JWT_SECRET required (no default) in server.py."
+  ],
+  "critical_code_review_comments": [
+    "Brute-force protection still not load-balancer aware: identifier built from request.client.host (proxy IP) is unreliable in this ingress topology.",
+    "Datetime handling inconsistency: code uses timezone-aware now() but stores/reads naive datetimes from MongoDB without normalization — bug-prone across all comparisons.",
+    "StatusUpdateSchema lacks enum constraints; admin endpoints accept any string.",
+    "Pydantic Field typo `g=0` silently disables validation in OrderItemSchema.quantity.",
+    "JWT_SECRET fallback default is a security risk if env var is unset in production."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "93.75% (15/16 pytest)", "frontend": "100% of tested guest+admin flows"},
+  "test_credentials": "admin@example.com / admin123 (seeded). Other users are registered fresh by tests.",
+  "seed_data_creation": "Existing seed unchanged: 1 admin user + 13 menu items. Pytest run adds test users, reservations, orders, and login_attempts records.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Pytest at /app/backend/tests/backend_test.py — currently 15/16 pass. Only test_brute_force_lockout fails. After E1 applies the two-part lockout fix (real client IP via X-Forwarded-For + tz-normalize last_attempt), DELETE the db.login_attempts collection (`mongosh test_database --eval 'db.login_attempts.deleteMany({})'`) before re-running pytest -k test_brute_force_lockout, otherwise prior lockout state may interfere. Frontend logged-in flows (logged-in reservation, logged-in checkout) were not exercised via Playwright but pytest covers them (test_create_reservation_as_user_and_listed passes).",
+  "rca_of_the_issue": {
+    "bug_brute_force_lockout": {
+      "rca": "Two compounding bugs. (1) Identifier `f\"{request.client.host}:{email}\"` uses Starlette's request.client.host which behind the ingress is the upstream proxy pod IP (e.g. 10.227.1.2 vs 10.227.1.6). Successive failed login attempts hit different proxy pods → sharded across multiple lockout keys → no single key reaches the 5-attempt threshold. (2) Even when a single key does reach >=5 attempts, the >=5 branch executes `now - last_attempt` where `now` is tz-aware UTC (datetime.now(timezone.utc)) but `last_attempt` came from MongoDB as a naive UTC datetime → Python raises `TypeError: can't subtract offset-naive and offset-aware datetimes` → 500 instead of 429.",
+      "reproduction": "1) Pick an email. 2) POST /api/auth/login with wrong password 6+ times via the public URL. Observed result: [401, 401, 401, 401, 401, 500, ...]. Expected: [401, 401, 401, 401, 401, 429, 429, ...]. Backend log shows TypeError traceback on the 6th call.",
+      "mitigation": "In login(): (a) compute lockout_id from real client IP: `client_ip = (request.headers.get('x-forwarded-for') or '').split(',')[0].strip() or (request.client.host if request.client else 'unknown')` — or key only by `email_lower`. (b) After reading last_attempt: `if isinstance(last_attempt, datetime) and last_attempt.tzinfo is None: last_attempt = last_attempt.replace(tzinfo=timezone.utc)`. Then subtraction is safe."
+    }
+  }
+}
