@@ -1,0 +1,98 @@
+{
+  "theme": "light",
+  "archetype": "Organic & Earthy",
+  "design_concept": "Aesthetic Food Restro - Premium, warm, authentic and modern. Emphasizes high-quality photography of sushi and hibachi flames, supported by an organic color palette of warm sands and terracotta accents. The layout uses generous spacing and elegant typography to elevate the buffet experience from casual to premium.",
+  "colors": {
+    "background": "#FDFBF7",
+    "foreground": "#1A1A1A",
+    "primary": "#D9534F",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#2E473B",
+    "secondary_foreground": "#FDFBF7",
+    "accent": "#E8DCC4",
+    "accent_foreground": "#1A1A1A",
+    "muted": "#F3EFE6",
+    "muted_foreground": "#6B6A68",
+    "border": "#E3DCD2"
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Cormorant Garamond, serif",
+      "weights": ["400", "600"],
+      "usage": "H1-H4. Used for hero titles, section headers, and category titles. Letter spacing tight."
+    },
+    "body": {
+      "font_family": "Outfit, sans-serif",
+      "weights": ["300", "400", "500"],
+      "usage": "Body text, UI elements, button texts. Clean and readable."
+    },
+    "scale": {
+      "h1": "text-5xl sm:text-6xl tracking-tight leading-none",
+      "h2": "text-3xl sm:text-4xl tracking-tight",
+      "h3": "text-2xl sm:text-3xl",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm tracking-wide uppercase"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing Philosophy. Use p-8 to p-16 for containers to give breathing room. Avoid typical tight SaaS padding.",
+    "grid_system": "Bento Grid Protocol (Tetris Mode) for image galleries and highlight sections. Asymmetrical.",
+    "alignment": "Optical alignment. Left-align text blocks, use creative asymmetry for image placements."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#D9534F] text-white rounded-none px-8 py-4 hover:bg-[#C9302C] transition-colors uppercase tracking-widest text-sm",
+      "secondary": "bg-transparent border border-[#1A1A1A] text-[#1A1A1A] rounded-none px-8 py-4 hover:bg-[#1A1A1A] hover:text-white transition-colors uppercase tracking-widest text-sm"
+    },
+    "cards": {
+      "menu_item": "bg-white p-6 shadow-sm border border-[#E3DCD2] flex flex-col gap-4 rounded-none transition-transform hover:-translate-y-1 hover:shadow-md"
+    },
+    "inputs": {
+      "style": "bg-transparent border-b border-[#E3DCD2] rounded-none px-0 py-3 focus:outline-none focus:border-[#D9534F] focus:ring-0 transition-colors placeholder:text-[#6B6A68]"
+    },
+    "navigation": {
+      "style": "Sticky header with backdrop-blur-xl bg-[#FDFBF7]/80 border-b border-[#E3DCD2]/50. Left-aligned logo, center nav links, right CTA."
+    }
+  },
+  "motion_and_interaction": {
+    "hover_states": "Images slightly scale up inside overflow-hidden containers. Buttons invert colors or shift background seamlessly.",
+    "page_transitions": "Smooth fade-ins. Staggered entrance for menu items."
+  },
+  "images": [
+    {
+      "category": "hero",
+      "url": "https://images.pexels.com/photos/17785784/pexels-photo-17785784.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Hibachi chef cooking with flame. Use with a warm gradient overlay (from-black/60 to-transparent)."
+    },
+    {
+      "category": "interior",
+      "url": "https://images.pexels.com/photos/37996941/pexels-photo-37996941.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Elegant Japanese restaurant interior."
+    },
+    {
+      "category": "sushi_platter",
+      "url": "https://images.pexels.com/photos/9210/food-japanese-food-photography-sushi.jpg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Delicious sushi platter for the Japanese/Sushi menu section."
+    },
+    {
+      "category": "buffet_layout",
+      "url": "https://images.pexels.com/photos/7103710/pexels-photo-7103710.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Delicious indoor buffet for the buffet section."
+    },
+    {
+      "category": "dessert",
+      "url": "https://images.pexels.com/photos/35546720/pexels-photo-35546720.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Artistic dessert arrangement for the dessert menu filter."
+    },
+    {
+      "category": "logo",
+      "url": "https://images.pexels.com/photos/4725638/pexels-photo-4725638.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Minimalist nigiri sushi. Used as an icon next to typography for the brand logo."
+    }
+  ],
+  "technical_instructions": {
+    "shadcn_customization": "Override default Shadcn border-radius to 0 (rounded-none) to maintain the premium, high-end editorial feel. Customize Calendar component for reservations using terracotta accents.",
+    "testing": "All interactive elements (menu filters, reservation inputs, time slots, add to cart, checkout) MUST include a data-testid attribute.",
+    "icons": "Use lucide-react. Keep icons minimal and thin (stroke-width 1.5)."
+  }
+}
